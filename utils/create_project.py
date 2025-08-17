@@ -39,6 +39,11 @@ def create_project_folders(
     Returns:
         None: Creates the directories on the filesystem.
     """
+    if not ride_aliases:
+        ride_aliases = {}
+    if not cam_aliases:
+        cam_aliases = {}
+
     base_path = Path(f"projects/{start_pos}-{end_pos}/footage-raw")
 
     for ride_num in range(num_rides):
@@ -98,6 +103,7 @@ def input_choice(prompt, default=False):
         else:
             print("Please enter 'y' or 'n'.")
 
+
 def input_non_empty(prompt: str) -> str:
     """
     Prompt the user repeatedly until they enter a non-empty string.
@@ -114,6 +120,7 @@ def input_non_empty(prompt: str) -> str:
             return user_input
         else:
             print("Input cannot be empty. Please enter a valid value.")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
@@ -136,28 +143,29 @@ if __name__ == "__main__":
     camera_aliases = {}
     if args.num_cameras is None:
         args.num_cameras = input_int_positive("Enter number of cameras: ")
-        if input_choice("Define custom camera aliases?"):
-            camera_aliases = {
-                f"cam{i}": sanitize_filename(input(f"Camera {i} name: [cam{i}] "))
-                for i in range(args.num_cameras)
-            }
+        # if input_choice("Define custom camera aliases?"):
+        #     camera_aliases = {
+        #         f"cam{i}": sanitize_filename(input(f"Camera {i} name: [cam{i}] "))
+        #         for i in range(args.num_cameras)
+        #     }
 
     ride_aliases = {}
     if args.num_rides is None:
         args.num_rides = input_int_positive("Enter number of rides: ")
-        if input_choice("Define custom ride aliases?"):
-            ride_aliases = {
-                f"ride{i}": sanitize_filename(input(f"Ride {i} name: [ride{i}] "))
-                for i in range(args.num_rides)
-            }
+        # if input_choice("Define custom ride aliases?"):
+        #     ride_aliases = {
+        #         f"ride{i}": sanitize_filename(input(f"Ride {i} name: [ride{i}] "))
+        #         for i in range(args.num_rides)
+        #     }
 
     create_project_folders(
         args.start_pos,
         args.end_pos,
         args.num_cameras,
         args.num_rides,
-        cam_aliases=camera_aliases,
-        ride_aliases=ride_aliases,
+        # cam_aliases=camera_aliases,
+        # ride_aliases=ride_aliases,
     )
 
-# test this 
+
+# test this
