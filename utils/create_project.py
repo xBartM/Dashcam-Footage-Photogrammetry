@@ -1,7 +1,7 @@
 import argparse
 from typing import Mapping
-from pathlib import Path
-from utils.py import input_non_empty, input_int_positive
+# from pathlib import Path
+from utils import input_non_empty, input_int_positive, make_base_path
 # from utils.py import input_choice
 
 
@@ -45,7 +45,8 @@ def create_project_folders(
     if not cam_aliases:
         cam_aliases = {}
 
-    base_path = Path(f"projects/{start_pos}-{end_pos}/footage-raw")
+    # base_path = Path(f"projects/{start_pos}-{end_pos}/footage-raw")
+    base_path = make_base_path(start_pos, end_pos)
 
     for ride_num in range(num_rides):
         for cam_num in range(num_cameras):
