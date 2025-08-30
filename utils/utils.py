@@ -67,5 +67,5 @@ def input_choice(prompt, default=False):
             print("Please enter 'y' or 'n'.")
 
 
-def make_base_path(start_pos: str, end_pos:str) -> Path:
-    return Path(f"projects/{start_pos}-{end_pos}/footage-raw")
+def make_base_path(project_name: str) -> Path:
+    return Path(f"projects/{project_name}")

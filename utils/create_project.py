@@ -46,7 +46,7 @@ def create_project_folders(
         cam_aliases = {}
 
     # base_path = Path(f"projects/{start_pos}-{end_pos}/footage-raw")
-    base_path = make_base_path(start_pos, end_pos)
+    base_path = make_base_path(f"{start_pos}-{end_pos}") / "footage-raw"
 
     for ride_num in range(num_rides):
         for cam_num in range(num_cameras):
