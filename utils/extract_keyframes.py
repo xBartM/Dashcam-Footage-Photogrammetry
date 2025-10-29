@@ -18,14 +18,13 @@ if __name__ == "__main__":
         args.project_name = input_non_empty("Enter project name: ")
 
     workdir = make_base_path(args.project_name)
-
     footage_path = os.path.join(workdir, "footage-raw")
     keyframes_path = os.path.join(workdir, "keyframes-raw")
 
     if not os.path.isdir(footage_path):
         raise OSError
 
-    # TODO: Walk through ride/cam folders under footage-raw
+    # Walk through ride/cam folders under footage-raw
     for subdir, dirs, files in os.walk(footage_path):
         # Check if subdir is a ride/cam* folder by pattern
         # check if there are files to process in current directory
