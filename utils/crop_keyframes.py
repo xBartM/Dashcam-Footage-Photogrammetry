@@ -1,5 +1,4 @@
 import os
-import subprocess
 import argparse
 from utils import input_non_empty
 from utils import make_base_path
