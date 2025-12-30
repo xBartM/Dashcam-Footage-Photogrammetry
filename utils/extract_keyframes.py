@@ -44,7 +44,7 @@ if __name__ == "__main__":
         for file in files:
             input_file = os.path.join(subdir, file)
             # Output pattern for TIFF files
-            output_pattern = os.path.join(output_dir, f"{os.path.splitext(file)[0]}-%05d.tiff")
+            output_pattern = os.path.join(output_dir, f"{os.path.splitext(file)[0]}-%05d.png") # TODO: consider exr
 
             # FFmpeg command to extract key frames as TIFF
             command = [

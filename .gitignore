@@ -1,3 +1,4 @@
-/projects
 /.venv
+/models
+/projects
 /utils/__pycache__

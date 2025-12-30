@@ -8,7 +8,7 @@ This project aims to provide an end-to-end solution for conversion from dashcam 
 1. Create a folder structure using `utils/create_project.py`.
 2. Add videos to proper locations (`cam0` is a main camera, `ride0` is a main ride).
 3. Extract keyframes using `utils/extract_keyframes.py`. 
-4. (deprecated) Crop keyframes using `crop_keyframes.py` - useful when having text embedded on video, or part of the view is obscured (dash/roof visible). If there is no need to crop duplicate `keyframes-raw` folder and name it `keyframes-cropped` (year, I know).
+4. (deprecated) Crop keyframes using `crop_keyframes.py` - useful when having text embedded on video, or part of the view is obscured (dash/roof visible). If there is no need to crop duplicate `keyframes-raw` folder and name it `keyframes-cropped` (yeah, I know).
 4. TODO: Use image segmentation and labeling (mask out cars, sky, obcuring parts, pedestrians, label road type, pavement, potholes (?)) - ex. `keras/segformer/keras/segformer_b0_cityscapes_1024`
 4. TODO: (optional) embed camera intrinsics and merge masks to fit
 4. TODO: (optional) embed GPS info (script provided works with 70mai a510)
