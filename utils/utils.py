@@ -1,4 +1,3 @@
-from pathlib import Path
 from pathvalidate import sanitize_filename
 
 
@@ -65,7 +64,3 @@ def input_choice(prompt, default=False):
             return False
         else:
             print("Please enter 'y' or 'n'.")
-
-
-def make_base_path(project_name: str) -> Path:
-    return Path(f"projects/{project_name}")

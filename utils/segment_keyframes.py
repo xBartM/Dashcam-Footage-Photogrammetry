@@ -5,9 +5,10 @@ os.environ["KERAS_BACKEND"] = "torch"
 import keras_hub
 import numpy as np
 import argparse
+# import logging # TODO: add logging in place of prints
 from tqdm import tqdm
 from utils import input_non_empty
-from utils import make_base_path
+from pathlib import Path
 from PIL import Image, ImageOps
 
 
@@ -35,11 +36,12 @@ if __name__ == "__main__":
     if args.project_name is None:
         args.project_name = input_non_empty("Enter project name: ")
 
-    workdir = make_base_path(args.project_name)
-    keyframes_path = os.path.join(workdir, "keyframes-raw")
-    masks_path = os.path.join(workdir, "masks")
+    workdir = Path(f"projects/{args.project_name}")
+    keyframes_path = workdir / "keyframes-raw"
     if not os.path.isdir(keyframes_path):
-        raise OSError
+        raise OSError # TODO: log this
+    masks_path = workdir / "masks"
+    masks_path.mkdir(parents=True, exist_ok=True)
 
     segmenter = keras_hub.models.SegFormerImageSegmenter.from_preset(
         "segformer_b0_cityscapes_1024"
@@ -67,29 +69,16 @@ if __name__ == "__main__":
         "bicycle": 18,
     }
 
-    # Walk through ride/cam folders under keyframes-raw
-    for subdir, dirs, keyframe_files in os.walk(keyframes_path):
-        # Check if subdir is a ride/cam* folder by pattern
-        # check if there are files to process in current directory
-        parts = subdir.split(os.sep)
-        if not (
-            len(parts) >= 5
-            and parts[-2].startswith("ride")
-            and parts[-1].startswith("cam")
-            and keyframe_files
-        ):
-            continue
+    with os.scandir(keyframes_path) as kp:
+        for entry in tqdm(kp, desc="Segmenting keyframes"):
+            if entry.is_dir():
+                continue
 
-        output_dir = os.path.join(masks_path, parts[-2], parts[-1])
-        os.makedirs(output_dir, exist_ok=True)
-
-        # Process each keyframe file in the current directory
-        for keyframe_file in tqdm(keyframe_files, desc=output_dir):
-            input_file = os.path.join(subdir, keyframe_file)
-            output_file = os.path.join(output_dir, keyframe_file)
+            input_keyframe = entry.path
+            output_file = masks_path / entry.name
 
             try:
-                with Image.open(input_file) as img:
+                with Image.open(input_keyframe) as img:
                     # remove unneeded information from the image
                     original_width, original_height = img.size
                     if original_width < original_height:
@@ -217,11 +206,11 @@ if __name__ == "__main__":
                             "Merging of more than 2 subdivided masks is not implemented."
                         )
 
-                    # Meshroom expects BLACK as a masked out region
+                    # Meshroom expects BLACK as a masked out region - Meshroom can invert masks on it's own
                     mask = ImageOps.invert(mask)
 
                     mask.save(output_file)
                     print(f"Saved cropped image to {output_file}")
                     pass
             except Exception as e:
-                print(f"Error processing file {keyframe_file}: {e}")
+                print(f"Error processing file {entry.name}: {e}")
