@@ -1,11 +1,19 @@
 import argparse
 from pathlib import Path
+import logging
 
 from utils import input_non_empty
 
+logger = logging.getLogger(__name__)
+
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    )
+
     parser = argparse.ArgumentParser(
-        description="Create folder structure for project. Provide no arguments for interactive configuration."
+        description="Create folder structure for a project. Provide no arguments for interactive configuration."
     )
     parser.add_argument("--project-name", type=str, help="Project name")
 
@@ -17,6 +25,6 @@ if __name__ == "__main__":
     footage_path = workdir / "footage-raw"
     try:
         footage_path.mkdir(parents=True, exist_ok=False)
-        print(f"Created folder: {footage_path}")
+        logger.info(f"Created folder: {footage_path}")
     except FileExistsError:
-        print(f"Following folder already exists: {footage_path}")
+        logger.warning(f"The following folder already exists: {footage_path}")

@@ -1,11 +1,18 @@
 import os
 import subprocess
 import argparse
+import logging
 from pathlib import Path
 from utils import input_non_empty
 
+logger = logging.getLogger(__name__)
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    )
+
     parser = argparse.ArgumentParser(
         description="Extract keyframes from videos from selected folder. Provide no arguments for interactive configuration."
     )
@@ -18,12 +25,15 @@ if __name__ == "__main__":
     workdir = Path(f"projects/{args.project_name}")
     footage_path = workdir / "footage-raw"
     if not os.path.isdir(footage_path):
-        raise OSError  # TODO: log this
+        logger.critical(f"The following folder is missing: {footage_path}")
+        raise OSError
     keyframes_path = workdir / "keyframes-raw"
     keyframes_path.mkdir(parents=True, exist_ok=True)
 
     with os.scandir(footage_path) as fp:
-        for entry in fp:
+        entries = list(fp)
+        total_entries = len(entries)
+        for index, entry in enumerate(entries, start=1):
             if entry.is_dir():
                 continue
 
@@ -37,10 +47,14 @@ if __name__ == "__main__":
                 input_video,
                 "-vf",
                 "select='eq(pict_type,I)'",
-                "-vsync",
+                "-vsync",  # TODO: "-vsync is deprecated. Use -fps_mode"
                 "vfr",
                 output_pattern,
-            ] # TODO: fix sRGB; add downscale; change PNG compression level (?)
+            ]  # TODO: fix sRGB; add downscale; change PNG compression level (?)
+            # TODO: "deprecated pixel format used, make sure you did set range correctly"
+            # TODO: upgrade ffmpeg/build from source
 
-            print(f"Processing {input_video} -> {output_pattern}")
+            logger.info(
+                f"Processing video {index}/{total_entries}: {input_video} -> {output_pattern}"
+            )
             subprocess.run(command, check=True)

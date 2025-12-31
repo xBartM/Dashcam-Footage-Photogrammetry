@@ -5,14 +5,21 @@ os.environ["KERAS_BACKEND"] = "torch"
 import keras_hub
 import numpy as np
 import argparse
-# import logging # TODO: add logging in place of prints
+import logging
 from tqdm import tqdm
 from utils import input_non_empty
 from pathlib import Path
 from PIL import Image, ImageOps
 
+logger = logging.getLogger(__name__)
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    )
+
+    # TODO: either provide a way to input crop params in an interactive way or remove this part from description
     parser = argparse.ArgumentParser(
         description="Segment keyframes from selected folder. "
         "Optionally crop keyframes to hide dash/roof etc. "
@@ -39,7 +46,8 @@ if __name__ == "__main__":
     workdir = Path(f"projects/{args.project_name}")
     keyframes_path = workdir / "keyframes-raw"
     if not os.path.isdir(keyframes_path):
-        raise OSError # TODO: log this
+        logger.critical(f"The following folder is missing: {keyframes_path}")
+        raise OSError
     masks_path = workdir / "masks"
     masks_path.mkdir(parents=True, exist_ok=True)
 
@@ -210,7 +218,6 @@ if __name__ == "__main__":
                     mask = ImageOps.invert(mask)
 
                     mask.save(output_file)
-                    print(f"Saved cropped image to {output_file}")
-                    pass
+                    logger.info(f"Saved cropped image to {output_file}")
             except Exception as e:
-                print(f"Error processing file {entry.name}: {e}")
+                logger.error(f"Error processing file {entry.name}: {e}")
