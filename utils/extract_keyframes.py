@@ -12,8 +12,6 @@ if __name__ == "__main__":
     parser.add_argument("--project-name", type=str, help="Project name")
 
     args = parser.parse_args()
-
-    # Prompt for missing args:
     if args.project_name is None:
         args.project_name = input_non_empty("Enter project name: ")
 
