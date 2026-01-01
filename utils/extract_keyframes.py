@@ -47,8 +47,8 @@ if __name__ == "__main__":
                 input_video,
                 "-vf",
                 "select='eq(pict_type,I)'",
-                "-vsync",  # TODO: "-vsync is deprecated. Use -fps_mode"
-                "vfr",
+                "-fps_mode",
+                "passthrough",
                 output_pattern,
             ]  # TODO: fix sRGB; add downscale; change PNG compression level (?)
             # TODO: "deprecated pixel format used, make sure you did set range correctly"
