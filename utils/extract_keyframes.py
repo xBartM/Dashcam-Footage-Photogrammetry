@@ -41,16 +41,17 @@ if __name__ == "__main__":
             output_pattern = (
                 keyframes_path / f"{os.path.splitext(entry.name)[0]}-%05d.png"
             )  # TODO: consider exr - PIL doesn't support it
+            # fmt: off
             command = [
                 "ffmpeg",
                 "-i",
                 input_video,
-                "-vf",
-                "select='eq(pict_type,I)'",
-                "-fps_mode",
-                "passthrough",
+                "-vf", "select='eq(pict_type,I)'",
+                "-fps_mode", "passthrough",
+                "-q:v", "1",
                 output_pattern,
-            ]  # TODO: fix sRGB; add downscale; change PNG compression level (?)
+            ]  # TODO: fix sRGB; add downscale
+            # fmt: on
             # TODO: "deprecated pixel format used, make sure you did set range correctly"
             # TODO: upgrade ffmpeg/build from source
 
