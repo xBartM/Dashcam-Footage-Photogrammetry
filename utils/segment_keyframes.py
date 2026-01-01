@@ -7,7 +7,7 @@ import numpy as np
 import argparse
 import logging
 from tqdm import tqdm
-from utils import input_non_empty
+from utils import input_non_empty, input_int_non_negative
 from pathlib import Path
 from PIL import Image, ImageOps
 
@@ -19,29 +19,36 @@ if __name__ == "__main__":
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
 
-    # TODO: either provide a way to input crop params in an interactive way or remove this part from description
     parser = argparse.ArgumentParser(
         description="Segment keyframes from selected folder. "
         "Optionally crop keyframes to hide dash/roof etc. "
-        "Provide no arguments for interactive configuration."
+        "Provide no arguments for an interactive configuration."
     )
     parser.add_argument("--project-name", type=str, help="Project name")
-    parser.add_argument(
-        "--px-left", type=int, default=0, help="Pixels to crop from the left"
-    )
-    parser.add_argument(
-        "--px-top", type=int, default=0, help="Pixels to crop from the top"
-    )
-    parser.add_argument(
-        "--px-right", type=int, default=0, help="Pixels to crop from the right"
-    )
-    parser.add_argument(
-        "--px-bottom", type=int, default=300, help="Pixels to crop from the bottom"
-    )
+    parser.add_argument("--px-left", type=int, help="Pixels to crop from the left")
+    parser.add_argument("--px-top", type=int, help="Pixels to crop from the top")
+    parser.add_argument("--px-right", type=int, help="Pixels to crop from the right")
+    parser.add_argument("--px-bottom", type=int, help="Pixels to crop from the bottom")
 
     args = parser.parse_args()
     if args.project_name is None:
         args.project_name = input_non_empty("Enter project name: ")
+    if args.px_left is None:
+        args.px_left = input_int_non_negative(
+            "Enter a number of pixels to crop from the left", default=0
+        )
+    if args.px_top is None:
+        args.px_top = input_int_non_negative(
+            "Enter a number of pixels to crop from the top", default=0
+        )
+    if args.px_right is None:
+        args.px_right = input_int_non_negative(
+            "Enter a number of pixels to crop from the right", default=0
+        )
+    if args.px_bottom is None:
+        args.px_bottom = input_int_non_negative(
+            "Enter a number of pixels to crop from the bottom", default=300
+        )
 
     workdir = Path(f"projects/{args.project_name}")
     keyframes_path = workdir / "keyframes-raw"

@@ -19,9 +19,9 @@ def input_non_empty(prompt: str) -> str:
             print("Input cannot be empty. Please enter a valid value.")
 
 
-def input_int_positive(prompt):
+def input_int_non_negative(prompt, default=0):
     """
-    Prompt the user repeatedly until they enter a valid positive integer.
+    Prompt the user repeatedly until they enter a valid non-negative integer.
 
     Args:
         prompt (str): The input prompt message to display to the user.
@@ -29,15 +29,21 @@ def input_int_positive(prompt):
     Returns:
         int: A positive integer entered by the user.
     """
+
+    prompt_full = f"{prompt} [{default}]: "
+
     while True:
+        result = input(prompt_full)
+        if not result:
+            return default
         try:
-            result = int(input(prompt))
-            if result > 0:
+            result = int(result)
+            if result >= 0:
                 return result
             else:
                 raise ValueError
         except ValueError:
-            print("Please enter a valid integer greater than 0.")
+            print("Please enter a valid integer greater than or equal to 0.")
 
 
 def input_choice(prompt, default=False):
