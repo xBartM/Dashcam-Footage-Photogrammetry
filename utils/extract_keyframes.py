@@ -40,20 +40,17 @@ if __name__ == "__main__":
             input_video = entry.path
             output_pattern = (
                 keyframes_path / f"{os.path.splitext(entry.name)[0]}-%05d.png"
-            )  # TODO: consider exr - PIL doesn't support it
+            ) # TODO: consider using exr files (problematic with PIL)
             # fmt: off
             command = [
                 "ffmpeg",
-                "-i",
-                input_video,
-                "-vf", "select='eq(pict_type,I)'",
+                "-hwaccel", "vaapi", # optional performance flag
+                "-i", input_video,
+                "-vf", "select='eq(pict_type,I)',format=yuv444p12le,colorspace=all=bt709:trc=srgb:format=yuv422p",
                 "-fps_mode", "passthrough",
-                "-q:v", "1",
                 output_pattern,
-            ]  # TODO: fix sRGB; add downscale
+            ]  # TODO: add downscale
             # fmt: on
-            # TODO: "deprecated pixel format used, make sure you did set range correctly"
-            # TODO: upgrade ffmpeg/build from source
 
             logger.info(
                 f"Processing video {index}/{total_entries}: {input_video} -> {output_pattern}"
