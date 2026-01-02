@@ -13,35 +13,38 @@ from PIL import Image, ImageOps
 
 logger = logging.getLogger(__name__)
 
-def subdivide_img(img, chunk_size):
-    scaled_width, scaled_height = scaled_img.size
-    subdivisions = (scaled_width - 1) // 1024 + 1
-    subdivided_imgs = []
-    if subdivisions == 1:
-        subdivided_imgs.append(scaled_img)
-    elif subdivisions == 2:
-        # first on px=0, last on px=r_width-1024
-        subdivided_imgs.append(
-            scaled_img.crop((0, 0, 1024, scaled_height))
+
+def subdivide_img_horizontal(img, chunk_size):
+    if any(dimg < dchunk for dimg, dchunk in zip(img.size, chunk_size)):
+        raise ValueError(
+            "Subdivision cannot occur for images smaller than the chunk size. "
+            f"Image size: {img.size}; Chunk size: {chunk_size}."
         )
+
+    scaled_width, scaled_height = img.size
+    chunk_width, chunk_height = chunk_size
+    subs_horizontal = (scaled_width - 1) // chunk_width + 1  # TODO: min overlap > 1px
+    subdivided_imgs = []
+    overlap_width = (
+        (chunk_width * subs_horizontal - scaled_width) / (subs_horizontal - 1)
+        if subs_horizontal > 1
+        else 0
+    )
+
+    for hidx in range(subs_horizontal):
         subdivided_imgs.append(
-            scaled_img.crop(
+            img.crop(
                 (
-                    scaled_width - 1024,
+                    chunk_width * hidx - overlap_width * hidx,
                     0,
-                    scaled_width,
-                    scaled_height,
+                    chunk_width * (hidx + 1) - overlap_width * hidx,
+                    chunk_height,
                 )
             )
         )
-    else:
-        raise NotImplementedError(
-            "Ultrawide images are not applicable to my problem at the moment. "
-            "Logic here should be easy though."
-            "TODO: rear cam + crop gives an ultrawide image -.-"
-        )
 
     return subdivided_imgs
+
 
 if __name__ == "__main__":
     logging.basicConfig(
@@ -139,15 +142,15 @@ if __name__ == "__main__":
                         )
                     )
 
-                    # chosen segmenter outputs 1024x1024 masks
+                    # chosen segmenter outputs 1024x1024 masks; TODO: define chunk size early
                     cropped_aspect_ratio = cropped_img.size[0] / cropped_img.size[1]
                     scaled_img = cropped_img.resize(
                         (int(1024 * cropped_aspect_ratio), 1024), Image.LANCZOS
                     )
 
                     # preserve as much information by splitting the image into overlapping 1024x1024 images
-                    subdivided_imgs = subdivide_img(scaled_img, (1024, 1024))
-                    
+                    subdivided_imgs = subdivide_img_horizontal(scaled_img, (1024, 1024))
+
                     # segment both images
                     # TODO: consider batch processing for better performance
                     submask_imgs = []
@@ -174,7 +177,7 @@ if __name__ == "__main__":
                         submask_img = Image.fromarray(submask.astype(np.uint8) * 255)
                         submask_imgs.append(submask_img)
 
-                    # select proper masks and merge them
+                    # select proper masks and merge them; # TODO: merge more that 2 subdivisions
                     scaled_width, scaled_height = scaled_img.size
                     if len(subdivided_imgs) == 1:
                         merged_img = submask_imgs[0]
