@@ -13,6 +13,36 @@ from PIL import Image, ImageOps
 
 logger = logging.getLogger(__name__)
 
+def subdivide_img(img, chunk_size):
+    scaled_width, scaled_height = scaled_img.size
+    subdivisions = (scaled_width - 1) // 1024 + 1
+    subdivided_imgs = []
+    if subdivisions == 1:
+        subdivided_imgs.append(scaled_img)
+    elif subdivisions == 2:
+        # first on px=0, last on px=r_width-1024
+        subdivided_imgs.append(
+            scaled_img.crop((0, 0, 1024, scaled_height))
+        )
+        subdivided_imgs.append(
+            scaled_img.crop(
+                (
+                    scaled_width - 1024,
+                    0,
+                    scaled_width,
+                    scaled_height,
+                )
+            )
+        )
+    else:
+        raise NotImplementedError(
+            "Ultrawide images are not applicable to my problem at the moment. "
+            "Logic here should be easy though."
+            "TODO: rear cam + crop gives an ultrawide image -.-"
+        )
+
+    return subdivided_imgs
+
 if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO,
@@ -109,41 +139,17 @@ if __name__ == "__main__":
                         )
                     )
 
-                    # prepare the image for segmenter
+                    # chosen segmenter outputs 1024x1024 masks
                     cropped_aspect_ratio = cropped_img.size[0] / cropped_img.size[1]
-                    downsized_img = cropped_img.resize(
+                    scaled_img = cropped_img.resize(
                         (int(1024 * cropped_aspect_ratio), 1024), Image.LANCZOS
                     )
 
                     # preserve as much information by splitting the image into overlapping 1024x1024 images
-                    downsized_width, downsized_height = downsized_img.size
-                    subdivisions = (downsized_width - 1) // 1024 + 1
-                    subdivided_imgs = []
-                    if subdivisions == 1:
-                        subdivided_imgs.append(downsized_img)
-                    elif subdivisions == 2:
-                        # first on px=0, last on px=r_width-1024
-                        subdivided_imgs.append(
-                            downsized_img.crop((0, 0, 1024, downsized_height))
-                        )
-                        subdivided_imgs.append(
-                            downsized_img.crop(
-                                (
-                                    downsized_width - 1024,
-                                    0,
-                                    downsized_width,
-                                    downsized_height,
-                                )
-                            )
-                        )
-                    else:
-                        raise NotImplementedError(
-                            "Ultrawide images are not applicable to my problem at the moment. "
-                            "Logic here should be easy though."
-                            "TODO: rear cam + crop gives ultrawide image -.-"
-                        )
-
+                    subdivided_imgs = subdivide_img(scaled_img, (1024, 1024))
+                    
                     # segment both images
+                    # TODO: consider batch processing for better performance
                     submask_imgs = []
                     for subimg in subdivided_imgs:
                         np_subimg = np.array([subimg])  # shape (1, 1024, 1024, 3)
@@ -169,25 +175,26 @@ if __name__ == "__main__":
                         submask_imgs.append(submask_img)
 
                     # select proper masks and merge them
-                    if subdivisions == 1:
+                    scaled_width, scaled_height = scaled_img.size
+                    if len(subdivided_imgs) == 1:
                         merged_img = submask_imgs[0]
-                    elif subdivisions == 2:
+                    elif len(subdivided_imgs) == 2:
                         left_unique = submask_imgs[0].crop(
-                            (0, 0, downsized_width - 1024, downsized_height)
+                            (0, 0, scaled_width - 1024, scaled_height)
                         )
                         right_unique = submask_imgs[1].crop(
-                            (1024 - (downsized_width - 1024), 0, 1024, downsized_height)
+                            (1024 - (scaled_width - 1024), 0, 1024, scaled_height)
                         )
                         overlapping = [
                             submask_imgs[0].crop(
-                                (downsized_width - 1024, 0, 1024, downsized_height)
+                                (scaled_width - 1024, 0, 1024, scaled_height)
                             ),
                             submask_imgs[1].crop(
                                 (
                                     0,
                                     0,
-                                    1024 - (downsized_width - 1024),
-                                    downsized_height,
+                                    1024 - (scaled_width - 1024),
+                                    scaled_height,
                                 )
                             ),
                         ]
@@ -199,7 +206,7 @@ if __name__ == "__main__":
                             lambda p: 255 if p != 0 else 0
                         )
                         # merge 2xuniqe,1xoverlapping,4xcropped
-                        merged_img = downsized_img.copy()
+                        merged_img = scaled_img.copy()
                         merged_img.paste(left_unique, (0, 0))
                         merged_img.paste(merged_overlapping, (left_unique.size[0], 0))
                         merged_img.paste(
@@ -215,7 +222,7 @@ if __name__ == "__main__":
                         # add mask to cropped region
                         mask.paste(
                             upsized_img, (args.px_left, args.px_top)
-                        )  # this is untested
+                        )  # TODO: fix cropped region mask (flip it's colour)
                     else:
                         raise NotImplementedError(
                             "Merging of more than 2 subdivided masks is not implemented."
@@ -225,6 +232,7 @@ if __name__ == "__main__":
                     mask = ImageOps.invert(mask)
 
                     mask.save(output_file)
+                    # TODO: change this log message
                     logger.info(f"Saved cropped image to {output_file}")
             except Exception as e:
                 logger.error(f"Error processing file {entry.name}: {e}")
