@@ -46,6 +46,55 @@ def subdivide_img_horizontal(img, chunk_size):
     return subdivided_imgs
 
 
+def merge_subdivisions_horizontal(subdivisions, chunk_size, target_size):
+    scaled_width, scaled_height = target_size
+    chunk_width, chunk_height = chunk_size
+    if len(subdivisions) == 1:
+        merged_img = subdivisions[0]
+    elif len(subdivisions) == 2:
+        left_unique = subdivisions[0].crop(
+            (0, 0, scaled_width - chunk_width, scaled_height)
+        )
+        right_unique = subdivisions[1].crop(
+            (
+                chunk_width - (scaled_width - chunk_width),
+                0,
+                chunk_width,
+                scaled_height,
+            )
+        )
+        overlapping = [
+            subdivisions[0].crop(
+                (scaled_width - chunk_width, 0, chunk_width, scaled_height)
+            ),
+            subdivisions[1].crop(
+                (
+                    0,
+                    0,
+                    chunk_width - (scaled_width - chunk_width),
+                    scaled_height,
+                )
+            ),
+        ]
+        merged_overlapping = Image.blend(overlapping[0], overlapping[1], 0.5)
+        # if segmenter is unsure then consider the part masked
+        merged_overlapping = merged_overlapping.point(lambda p: 255 if p != 0 else 0)
+        # merge 2xuniqe,1xoverlapping,4xcropped
+        merged_img = Image.new("RGB", target_size)
+        merged_img.paste(left_unique, (0, 0))
+        merged_img.paste(merged_overlapping, (left_unique.size[0], 0))
+        merged_img.paste(
+            right_unique,
+            (left_unique.size[0] + merged_overlapping.size[0], 0),
+        )
+    else:
+        raise NotImplementedError(
+            "Merging of more than 2 subdivided masks is not implemented."
+        )
+
+    return merged_img
+
+
 if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO,
@@ -94,6 +143,9 @@ if __name__ == "__main__":
     segmenter = keras_hub.models.SegFormerImageSegmenter.from_preset(
         "segformer_b0_cityscapes_1024"
     )
+    # segformer outputs (1024x1024) masks
+    chunk_size = (1024, 1024)
+    chunk_width, chunk_height = chunk_size
     # comment out classes that shouldn't be masked
     seg_classes = {
         # "road": 0,
@@ -142,26 +194,27 @@ if __name__ == "__main__":
                         )
                     )
 
-                    # chosen segmenter outputs 1024x1024 masks; TODO: define chunk size early
+                    # preserve as much information by splitting the image into overlapping (chunk_size) images
                     cropped_aspect_ratio = cropped_img.size[0] / cropped_img.size[1]
                     scaled_img = cropped_img.resize(
-                        (int(1024 * cropped_aspect_ratio), 1024), Image.LANCZOS
+                        (int(chunk_width * cropped_aspect_ratio), chunk_height),
+                        Image.LANCZOS,
                     )
-
-                    # preserve as much information by splitting the image into overlapping 1024x1024 images
-                    subdivided_imgs = subdivide_img_horizontal(scaled_img, (1024, 1024))
+                    subdivided_imgs = subdivide_img_horizontal(scaled_img, chunk_size)
 
                     # segment both images
                     # TODO: consider batch processing for better performance
                     submask_imgs = []
                     for subimg in subdivided_imgs:
-                        np_subimg = np.array([subimg])  # shape (1, 1024, 1024, 3)
+                        np_subimg = np.array(
+                            [subimg]
+                        )  # shape (1, chunk_width, chunk_height, 3)
                         prediction = segmenter.predict(
                             np_subimg, verbose=0
-                        )  # shape (1, 1024, 1024, 19)
+                        )  # shape (1, chunk_width, chunk_height, 19)
                         segmentation = np.argmax(prediction, axis=-1)[
                             0
-                        ]  # shape (1024, 1024)
+                        ]  # shape (chunk_width, chunk_height)
                         masks = []
                         for class_id in seg_classes.values():
                             # Create a binary mask for the current class
@@ -173,63 +226,25 @@ if __name__ == "__main__":
 
                         submask = np.logical_or.reduce(
                             masks, axis=0
-                        )  # shape (1024, 1024)
+                        )  # shape (chunk_width, chunk_height)
                         submask_img = Image.fromarray(submask.astype(np.uint8) * 255)
                         submask_imgs.append(submask_img)
 
                     # select proper masks and merge them; # TODO: merge more that 2 subdivisions
-                    scaled_width, scaled_height = scaled_img.size
-                    if len(subdivided_imgs) == 1:
-                        merged_img = submask_imgs[0]
-                    elif len(subdivided_imgs) == 2:
-                        left_unique = submask_imgs[0].crop(
-                            (0, 0, scaled_width - 1024, scaled_height)
-                        )
-                        right_unique = submask_imgs[1].crop(
-                            (1024 - (scaled_width - 1024), 0, 1024, scaled_height)
-                        )
-                        overlapping = [
-                            submask_imgs[0].crop(
-                                (scaled_width - 1024, 0, 1024, scaled_height)
-                            ),
-                            submask_imgs[1].crop(
-                                (
-                                    0,
-                                    0,
-                                    1024 - (scaled_width - 1024),
-                                    scaled_height,
-                                )
-                            ),
-                        ]
-                        merged_overlapping = Image.blend(
-                            overlapping[0], overlapping[1], 0.5
-                        )
-                        # if segmenter is unsure then consider the part masked
-                        merged_overlapping = merged_overlapping.point(
-                            lambda p: 255 if p != 0 else 0
-                        )
-                        # merge 2xuniqe,1xoverlapping,4xcropped
-                        merged_img = scaled_img.copy()
-                        merged_img.paste(left_unique, (0, 0))
-                        merged_img.paste(merged_overlapping, (left_unique.size[0], 0))
-                        merged_img.paste(
-                            right_unique,
-                            (left_unique.size[0] + merged_overlapping.size[0], 0),
-                        )
-                        upsized_img = merged_img.resize(cropped_img.size, Image.LANCZOS)
+                    merged_img = merge_subdivisions_horizontal(
+                        submask_imgs, chunk_size, scaled_img.size
+                    )
 
-                        # merge cropped
-                        mask = Image.new(
-                            upsized_img.mode, (original_width, original_height)
-                        )
-                        # add mask to cropped region
-                        mask.paste(
-                            upsized_img, (args.px_left, args.px_top)
-                        )  # TODO: fix cropped region mask (flip it's colour)
-                    else:
-                        raise NotImplementedError(
-                            "Merging of more than 2 subdivided masks is not implemented."
-                        )
+                    upsized_img = merged_img.resize(cropped_img.size, Image.LANCZOS)
+
+                    # merge cropped
+                    mask = Image.new(
+                        upsized_img.mode, (original_width, original_height)
+                    )
+                    # add mask to cropped region
+                    mask.paste(
+                        upsized_img, (args.px_left, args.px_top)
+                    )  # TODO: fix cropped region mask (flip it's colour)
 
                     # Meshroom expects BLACK as a masked out region - Meshroom can invert masks on it's own
                     mask = ImageOps.invert(mask)
