@@ -13,7 +13,7 @@ This project aims to provide an end-to-end solution for conversion from dashcam 
 4. TODO: (optional) embed camera intrinsics and merge masks to fit
 4. TODO: (optional) embed GPS info (script provided works with 70mai a510)
 4. (optional) scale down keyframes using `utils/minimize_images.py`
-4. (Meshroom specific) change "min 2d motion" to more than 0
+4. (Meshroom specific) tick "invert mask", change "min 2d motion" to more than 0
 
 ## Scripts
 1. `utils/utils.py` - helper functions

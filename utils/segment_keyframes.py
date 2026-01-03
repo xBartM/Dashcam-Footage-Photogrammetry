@@ -9,7 +9,7 @@ import logging
 from tqdm import tqdm
 from utils import input_non_empty, input_int_non_negative
 from pathlib import Path
-from PIL import Image, ImageOps
+from PIL import Image
 
 logger = logging.getLogger(__name__)
 
@@ -237,20 +237,12 @@ if __name__ == "__main__":
 
                     upsized_img = merged_img.resize(cropped_img.size, Image.LANCZOS)
 
-                    # merge cropped
                     mask = Image.new(
-                        upsized_img.mode, (original_width, original_height)
+                        "RGB", (original_width, original_height), (255, 255, 255)
                     )
-                    # add mask to cropped region
-                    mask.paste(
-                        upsized_img, (args.px_left, args.px_top)
-                    )  # TODO: fix cropped region mask (flip it's colour)
-
-                    # Meshroom expects BLACK as a masked out region - Meshroom can invert masks on it's own
-                    mask = ImageOps.invert(mask)
+                    mask.paste(upsized_img, (args.px_left, args.px_top))
 
                     mask.save(output_file)
-                    # TODO: change this log message
-                    logger.info(f"Saved cropped image to {output_file}")
+                    logger.info(f"Saved mask to {output_file}")
             except Exception as e:
                 logger.error(f"Error processing file {entry.name}: {e}")
