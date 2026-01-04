@@ -9,7 +9,7 @@ import logging
 from tqdm import tqdm
 from utils import input_non_empty, input_int_non_negative
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,7 @@ def subdivide_img_horizontal(img, chunk_size):
     chunk_width, chunk_height = chunk_size
     subs_horizontal = (scaled_width - 1) // chunk_width + 1  # TODO: min overlap > 1px
     subdivided_imgs = []
+    # TODO: overlap_width is calculated differently in subdivide_img_horizontal() and merge_subdivisions_horizontal()
     overlap_width = (
         (chunk_width * subs_horizontal - scaled_width) / (subs_horizontal - 1)
         if subs_horizontal > 1
@@ -49,50 +50,24 @@ def subdivide_img_horizontal(img, chunk_size):
 def merge_subdivisions_horizontal(subdivisions, chunk_size, target_size):
     scaled_width, scaled_height = target_size
     chunk_width, chunk_height = chunk_size
-    if len(subdivisions) == 1:
-        merged_img = subdivisions[0]
-    elif len(subdivisions) == 2:
-        left_unique = subdivisions[0].crop(
-            (0, 0, scaled_width - chunk_width, scaled_height)
-        )
-        right_unique = subdivisions[1].crop(
-            (
-                chunk_width - (scaled_width - chunk_width),
-                0,
-                chunk_width,
-                scaled_height,
-            )
-        )
-        overlapping = [
-            subdivisions[0].crop(
-                (scaled_width - chunk_width, 0, chunk_width, scaled_height)
-            ),
-            subdivisions[1].crop(
-                (
-                    0,
-                    0,
-                    chunk_width - (scaled_width - chunk_width),
-                    scaled_height,
-                )
-            ),
-        ]
-        merged_overlapping = Image.blend(overlapping[0], overlapping[1], 0.5)
-        # if segmenter is unsure then consider the part masked
-        merged_overlapping = merged_overlapping.point(lambda p: 255 if p != 0 else 0)
-        # merge 2xuniqe,1xoverlapping,4xcropped
-        merged_img = Image.new("RGB", target_size)
-        merged_img.paste(left_unique, (0, 0))
-        merged_img.paste(merged_overlapping, (left_unique.size[0], 0))
-        merged_img.paste(
-            right_unique,
-            (left_unique.size[0] + merged_overlapping.size[0], 0),
-        )
-    else:
-        raise NotImplementedError(
-            "Merging of more than 2 subdivided masks is not implemented."
-        )
+    subs_horizontal = len(subdivisions)
+    submasks = []
+    overlap_width = (
+        (chunk_width * subs_horizontal - scaled_width) // (subs_horizontal - 1)
+        if subs_horizontal > 1
+        else 0
+    )
 
-    return merged_img
+    for hidx, subdivision in enumerate(subdivisions):
+        submask = Image.new("1", target_size)
+        submask.paste(subdivision, (chunk_width * hidx - overlap_width * hidx, 0))
+        submasks.append(submask)
+
+    mask = Image.new("1", target_size)
+    for sm in submasks:
+        mask = ImageChops.add_modulo(mask, sm)
+
+    return mask
 
 
 if __name__ == "__main__":
@@ -227,7 +202,7 @@ if __name__ == "__main__":
                         submask = np.logical_or.reduce(
                             masks, axis=0
                         )  # shape (chunk_width, chunk_height)
-                        submask_img = Image.fromarray(submask.astype(np.uint8) * 255)
+                        submask_img = Image.fromarray(submask)
                         submask_imgs.append(submask_img)
 
                     # select proper masks and merge them; # TODO: merge more that 2 subdivisions
