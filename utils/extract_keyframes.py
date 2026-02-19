@@ -40,7 +40,7 @@ if __name__ == "__main__":
             input_video = entry.path
             output_pattern = (
                 keyframes_path / f"{os.path.splitext(entry.name)[0]}-%05d.png"
-            ) # TODO: consider using exr files (problematic with PIL)
+            ) # TODO: consider using exr files (problematic with PIL); write tests beforehand
             # fmt: off
             command = [
                 "ffmpeg",
@@ -49,7 +49,7 @@ if __name__ == "__main__":
                 "-vf", "select='eq(pict_type,I)',format=yuv444p12le,colorspace=all=bt709:trc=srgb:format=yuv422p",
                 "-fps_mode", "passthrough",
                 output_pattern,
-            ]  # TODO: add downscale
+            ]  # TODO: add downscale - as a separate module
             # fmt: on
 
             logger.info(

@@ -27,7 +27,7 @@ if __name__ == "__main__":
         args.project_name = input_non_empty("Enter project name: ")
     if args.min_dim is None:
         args.min_dim = input_int_non_negative(
-            "Enter minimal number of pixels in any dimension: ", default=1024
+            "Enter minimal number of pixels in any dimension", default=1024
         )
 
     workdir = Path(f"projects/{args.project_name}")
@@ -44,7 +44,6 @@ if __name__ == "__main__":
     masks_min_path = workdir / "masks-min"
     masks_min_path.mkdir(parents=True, exist_ok=True)
 
-    # TODO: masks
     with os.scandir(keyframes_path) as kp:
         entries = list(kp)
         total_entries = len(entries)
